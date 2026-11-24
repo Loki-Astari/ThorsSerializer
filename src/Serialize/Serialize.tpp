@@ -549,6 +549,8 @@ auto tryParsePolyMorphicObject(DeSerializer& parent, ParserInterface& parser, T&
 
     parsePolyMorphicObject(parent, parser, *object);
 }
+template<>
+inline auto tryParsePolyMorphicObject<std::nullptr_t>(DeSerializer&, ParserInterface&, std::nullptr_t&, long) -> void {}
 /* ------------ PolyMorphic DeSerializer ------------------------- */
 template<typename T>
 void parsePolyMorphicObject(DeSerializer& parent, ParserInterface& parser, T& object)
@@ -1200,6 +1202,8 @@ auto tryPrintPolyMorphicObject(Serializer& parent, PrinterInterface& printer, T 
     SerializerForBlock<ThorsAnvil::Serialize::Traits<std::remove_cv_t<BaseType>>::type, BaseType>  block(parent, printer, *object);
     block.printMembers();
 }
+template<>
+inline auto tryPrintPolyMorphicObject<std::nullptr_t>(Serializer&, PrinterInterface&, std::nullptr_t const&, long) -> void {}
 /* ------------ PolyMorphic Serializer ------------------------- */
 template<typename T>
 void printPolyMorphicObject(Serializer& parent, PrinterInterface& printer, T const& object)

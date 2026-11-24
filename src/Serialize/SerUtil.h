@@ -906,6 +906,17 @@ class Traits<std::tuple<Args...>>
         }
 };
 
+template<>
+class Traits<std::nullptr_t>
+{
+    public:
+        static constexpr TraitType type = TraitType::Pointer;
+        static void release(nullptr_t)          {}
+        static std::size_t getPrintSize(PrinterInterface& printer, std::nullptr_t const&, bool)
+        {
+            return printer.getSizeNull();
+        }
+};
 
 template<typename T>
 struct BaseTypeGetter<std::unique_ptr<T>>
