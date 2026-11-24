@@ -315,6 +315,6 @@ THORS_SERIALIZER_HEADER_ONLY_INCLUDE void JsonPrinter::addValue(long double valu
 THORS_SERIALIZER_HEADER_ONLY_INCLUDE void JsonPrinter::addValue(bool value)                  {addIndent(); writeValue(BoolFormatter{value});}
 
 THORS_SERIALIZER_HEADER_ONLY_INCLUDE void JsonPrinter::addValue(std::string_view const&value)     {addIndent(); write("\"", 1); escapeString(*this, value); write("\"", 1);}
-THORS_SERIALIZER_HEADER_ONLY_INCLUDE void JsonPrinter::addRawValue(std::string_view const& value) {addIndent(); escapeString(*this, value);}
+THORS_SERIALIZER_HEADER_ONLY_INCLUDE void JsonPrinter::addRawValue(std::string_view const& value) {addIndent(); write(&value[0], value.size());}
 
 THORS_SERIALIZER_HEADER_ONLY_INCLUDE void JsonPrinter::addNull()                             {addIndent(); write("null", 4);}

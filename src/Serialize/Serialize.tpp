@@ -1390,7 +1390,7 @@ class SerializerForBlock<TraitType::AnyBlock, T>
         }
         void printMembers()
         {
-            printer.write(object.getView());
+            printer.addRawValue(object.getView());
         }
 };
 
