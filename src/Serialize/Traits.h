@@ -1008,9 +1008,9 @@ class AnyBlock
     std::stringstream data;
     public:
         AnyBlock()                      = default;
-        AnyBlock(AnyBlock const& copy)        {data << copy.data.rdbuf();}
+        AnyBlock(AnyBlock const& copy)        {data << copy.data.view();}
         AnyBlock(AnyBlock&&)            = default;
-        AnyBlock& operator=(AnyBlock const& copy) {data.clear();data << copy.data.rdbuf();return *this;}
+        AnyBlock& operator=(AnyBlock const& copy) {data.clear();data << copy.data.view();return *this;}
         AnyBlock& operator=(AnyBlock&&) = default;
 
         std::string         getString() &&      {return std::move(data).str();}
