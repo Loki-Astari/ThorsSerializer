@@ -127,11 +127,10 @@ TEST(AnyBlockTest, JsonRPC)
 }
 
 using Var = std::variant<std::string, bool, long, double, ThorsAnvil::Serialize::AnyBlock>;
-class VarSer: public ThorsAnvil::Serialize::SerializeVariant
+class VarSer: public ThorsAnvil::Serialize::SerializeVariant<Var>
 {
     public:
-        template<typename T>
-        static void readCustom(ThorsAnvil::Serialize::DeSerializer& /*parent*/, ThorsAnvil::Serialize::ParserInterface& parser, T& object)  {}
+        static void readCustom(ThorsAnvil::Serialize::DeSerializer& /*parent*/, ThorsAnvil::Serialize::ParserInterface& parser, Var& object)  {}
 };
 using Map = std::map<std::string, Var>;
 ThorsAnvil_MakeTraitCustomSerialize(Var, VarSer);

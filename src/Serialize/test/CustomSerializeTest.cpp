@@ -10,13 +10,12 @@
 using SerializableId                = std::variant<std::string, long>;
 struct SerializableIdExtension
 {
-    using PrintableType = SerializableId;
     SerializableId          value;
     int                     type;
+
+    operator SerializableId&()              {return value;}
+    operator SerializableId const&() const  {return value;}
 };
-template<typename T>
-requires std::is_same_v<std::remove_const_t<T>, ::SerializableIdExtension>
-ThorsAnvil::Serialize::GetPrintableType_t<T>& streamableValue(T& object) {return object.value;}
 
 template<typename T>
 struct BlockOne
@@ -26,65 +25,28 @@ struct BlockOne
     long                core;
 };
 
-using ThorsAnvil::Serialize::streamableValue;
-class IdSerializer: public ThorsAnvil::Serialize::SerializeVariant
+template<typename Input, typename Output = Input>
+class IdSerializerTemplate: public ThorsAnvil::Serialize::SerializeVariant<Input, Output>
 {
-    /*
-    struct IdWriter
-    {
-        ThorsAnvil::Serialize::Serializer&          parent;
-        ThorsAnvil::Serialize::PrinterInterface&    printer;
-        template<typename T>
-        void operator()(T const& val) const
-        {
-            using Base = std::remove_cvref_t<T>;
-            using Traits = ThorsAnvil::Serialize::Traits<Base>;
-            Base const& val1 =  std::any_cast<Base>(val);
-            ThorsAnvil::Serialize::SerializerForBlock<Traits::type, Base> serializer(parent, printer, val1);
-            serializer.printMembers();
-        }
-    };
-    struct IdSizer
-    {
-        ThorsAnvil::Serialize::PrinterInterface&    printer;
-        template<typename T>
-        std::size_t operator()(T const& val) const
-        {
-            using Base = std::remove_cvref_t<T>;
-            using Traits = ThorsAnvil::Serialize::Traits<Base>;
-            return Traits::getPrintSize(printer, val, true);
-        }
-    };
-    */
     public:
-    /*
-        template<typename T>
-        static std::size_t getPrintSize(ThorsAnvil::Serialize::PrinterInterface& printer, T const& object)
+        static void readCustom(ThorsAnvil::Serialize::DeSerializer& /*parent*/, ThorsAnvil::Serialize::ParserInterface& parser, Input& inObject)
         {
-            return std::visit(IdSizer{printer}, object);
-        }
-        template<typename T>
-        static void writeCustom(ThorsAnvil::Serialize::Serializer& parent, ThorsAnvil::Serialize::PrinterInterface& printer, T const& object)
-        {
-            std::visit(IdWriter{parent, printer}, object);
-        }
-    */
-        template<typename T>
-        static void readCustom(ThorsAnvil::Serialize::DeSerializer& /*parent*/, ThorsAnvil::Serialize::ParserInterface& parser, T& object)
-        {
+            Output& object = static_cast<Output&>(inObject);
             ThorsAnvil::Serialize::ParserToken    tokenType = parser.getToken();
             switch (parser.peekType())
             {
-                case ThorsAnvil::Serialize::ValueType::Number:  {long value;        parser.getValue(value);streamableValue(object) = value;break;}
-                case ThorsAnvil::Serialize::ValueType::String:  {std::string value; parser.getValue(value);streamableValue(object) = value;break;}
+                case ThorsAnvil::Serialize::ValueType::Number:  {long value;        parser.getValue(value);object = value;break;}
+                case ThorsAnvil::Serialize::ValueType::String:  {std::string value; parser.getValue(value);object = value;break;}
                 default:
                     ThorsLogAndThrowDebug(std::runtime_error, "ThorsAnvil::Nisse::MCP::IdSerializer", "readCustom", "Expected integer or string for id");
             }
         }
 };
 
+using IdSerializer = IdSerializerTemplate<SerializableId>;
+using IdSerializerExtension = IdSerializerTemplate<SerializableIdExtension, SerializableId>;
 ThorsAnvil_MakeTraitCustomSerialize(SerializableId, IdSerializer);
-ThorsAnvil_MakeTraitCustomSerialize(SerializableIdExtension, IdSerializer);
+ThorsAnvil_MakeTraitCustomSerialize(SerializableIdExtension, IdSerializerExtension);
 ThorsAnvil_Template_MakeTrait(1, BlockOne, id, method, core);
 
 

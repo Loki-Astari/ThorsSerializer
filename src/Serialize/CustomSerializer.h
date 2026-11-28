@@ -21,6 +21,7 @@ namespace ThorsAnvil::Serialize
  * You will need to implement the method readCustom(parent, parser, object) to read the JSON
  * and create the correct value to put in the 'object' parameter.
  */
+template<typename Input, typename Output = Input>
 class SerializeVariant
 {
     struct IdWriter
@@ -49,20 +50,20 @@ class SerializeVariant
         }
     };
     public:
-        template<typename T>
-        static std::size_t getPrintSize(ThorsAnvil::Serialize::PrinterInterface& printer, T const& object)
+        static std::size_t getPrintSize(ThorsAnvil::Serialize::PrinterInterface& printer, Input const& object)
         {
-            return std::visit(IdSizer{printer}, object);
+            return std::visit(IdSizer{printer}, static_cast<Output const&>(object));
         }
-        template<typename T>
-        static void writeCustom(ThorsAnvil::Serialize::Serializer& parent, ThorsAnvil::Serialize::PrinterInterface& printer, T const& object)
+        static void writeCustom(ThorsAnvil::Serialize::Serializer& parent, ThorsAnvil::Serialize::PrinterInterface& printer, Input const& object)
         {
-            std::visit(IdWriter{parent, printer}, object);
+            std::visit(IdWriter{parent, printer}, static_cast<Output const&>(object));
         }
         // You need to implement this function:
-        // static void readCustom(ThorsAnvil::Serialize::DeSerializer& parent, ThorsAnvil::Serialize::ParserInterface& parser, PODValue& object);
+        // static void readCustom(ThorsAnvil::Serialize::DeSerializer& parent, ThorsAnvil::Serialize::ParserInterface& parser, Input& object);
         //     Use the parser to look at the next thing the parser can see an use it to build object.
         //     Example See: https://github.com/Loki-Astari/NisseMCP/blob/master/src/NisseMCP/PODValue.h   => PODValueSerializer
+        //     Note: We use the static_cast to convert to the 'Output' type we need.
+        //           Normally this is the same as the 'Input' type but it could be different.
 };
 
 /*
