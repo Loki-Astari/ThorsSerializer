@@ -6,7 +6,22 @@
 namespace ThorsAnvil::Serialize
 {
 
-class CustomSerializer
+/*
+ * This class is designed to be used with ThorsAnvil_MakeTraitCustomSerialize()
+ *
+ * It is Serialization class for std::variant<X, Y, Z, ...>
+ *
+ * Note: The standard Traits for std::variant<> will work automatically when
+ *       X/Y/Z are all classes with a common field that can be used to identify the type
+ *       in the JSON.
+ *
+ * This class is used when the members X/Y/Z do not have a common field like in situations
+ * where X/Y/Z are POD value types.
+ *
+ * You will need to implement the method readCustom(parent, parser, object) to read the JSON
+ * and create the correct value to put in the 'object' parameter.
+ */
+class SerializeVariant
 {
     struct IdWriter
     {
@@ -43,6 +58,44 @@ class CustomSerializer
         static void writeCustom(ThorsAnvil::Serialize::Serializer& parent, ThorsAnvil::Serialize::PrinterInterface& printer, T const& object)
         {
             std::visit(IdWriter{parent, printer}, object);
+        }
+        // You need to implement this function:
+        // static void readCustom(ThorsAnvil::Serialize::DeSerializer& parent, ThorsAnvil::Serialize::ParserInterface& parser, PODValue& object);
+        //     Use the parser to look at the next thing the parser can see an use it to build object.
+        //     Example See: https://github.com/Loki-Astari/NisseMCP/blob/master/src/NisseMCP/PODValue.h   => PODValueSerializer
+};
+
+/*
+ * This class is designed to be used with ThorsAnvil_MakeTraitCustomSerialize()
+ *
+ * It is used when the 'Input' type is not the one you want serialized/desrialized but it can be easily cast to a reference
+ * of the type you want to be serialized/deserialized.
+ *      Example: https://github.com/Loki-Astari/NisseMCP/blob/master/src/NisseMCP/MapPODValue.h
+ *
+ * The class 'Input' must be castable to 'Output' type.
+ *      The simplest way is to implement the `operator Output&() {return <the Output type>;}`
+ *      But there are other ways (like private base class where the SerializeSimpleCast is a friend of Input.
+ */
+template<typename Input, typename Output>
+class SerializeSimpleCast
+{
+    using Traits = ThorsAnvil::Serialize::Traits<Output>;
+    static auto constexpr type = Traits::type;
+
+    public:
+        static std::size_t  getPrintSize(ThorsAnvil::Serialize::PrinterInterface& printer, Input const& object)
+        {
+            return Traits::getPrintSize(printer, static_cast<Output const&>(object), false);
+        }
+        static void         writeCustom(ThorsAnvil::Serialize::Serializer& parent, ThorsAnvil::Serialize::PrinterInterface& printer, Input const& object)
+        {
+            ThorsAnvil::Serialize::SerializerForBlock<type, Output>         block{parent, printer, static_cast<Output const&>(object)};
+            block.printMembers();
+        }
+        static void         readCustom(ThorsAnvil::Serialize::DeSerializer& parent, ThorsAnvil::Serialize::ParserInterface& parser, Input& object)
+        {
+            ThorsAnvil::Serialize::DeSerializationForBlock<type, Output>    block{parent, parser};
+            block.scanObject(static_cast<Output&>(object));
         }
 };
 

@@ -27,7 +27,7 @@ struct BlockOne
 };
 
 using ThorsAnvil::Serialize::streamableValue;
-class IdSerializer: public ThorsAnvil::Serialize::CustomSerializer
+class IdSerializer: public ThorsAnvil::Serialize::SerializeVariant
 {
     /*
     struct IdWriter

@@ -127,7 +127,7 @@ TEST(AnyBlockTest, JsonRPC)
 }
 
 using Var = std::variant<std::string, bool, long, double, ThorsAnvil::Serialize::AnyBlock>;
-class VarSer: public ThorsAnvil::Serialize::CustomSerializer
+class VarSer: public ThorsAnvil::Serialize::SerializeVariant
 {
     public:
         template<typename T>
