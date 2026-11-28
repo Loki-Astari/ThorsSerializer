@@ -107,11 +107,11 @@ class Exporter: public ExporterBase<Format, Config, ConfigStore>
 template<typename Format, std::ranges::range R, typename Config = PrinterConfig, typename ConfigStore = std::reference_wrapper<const Config>>
 class ExporterRange: public ExporterBase<Format, Config, ConfigStore>
 {
-    R const&        range;
+    mutable R        range;
     public:
-        ExporterRange(R const& range, Config const& config)
+        ExporterRange(R range, Config const& config)
             : ExporterBase<Format, Config, ConfigStore>(config)
-            , range(range)
+            , range(std::move(range))
         {}
         virtual void doInserter(PrinterInterface& printer) const override
         {
