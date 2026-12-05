@@ -19,7 +19,6 @@
 #include "ThorsSerializerUtil.h"
 
 #include <iostream>
-#include <ranges>
 #include <utility>
 #include <cstddef>
 
@@ -44,13 +43,6 @@ Exporter<Json, T> jsonExporter(T const& value, PrinterConfig const& config = Pri
 {
     return Exporter<Json, T>(value, config);
 }
-template<std::ranges::range R>
-requires(Traits<R>::type == TraitType::Invalid)
-ExporterRange<Json, R> jsonExporter(R range, PrinterConfig const& config = PrinterConfig{})
-{
-    return ExporterRange<Json, R>(std::move(range), config);
-}
-
 /*
  * Size of the output (if streamed with no extra space)
  */

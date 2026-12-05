@@ -27,6 +27,9 @@
 #include <stdexcept>
 #include <utility>
 #include <sstream>
+#include <ranges>
+#include <string_view>
+#include <concepts>
 
 /*
  * Container Types:
@@ -70,6 +73,9 @@
  * C++ 17 Containers
  * Traits<std::optional>
  * Traits<std::variant>
+ *
+ * C++ 20 Ranges
+ * Traits<std::ranges::range>   Any range not covered above (see SerializableRange)
  */
 
 namespace ThorsAnvil::Serialize
@@ -1027,6 +1033,134 @@ class Traits<std::variant<Args...>>
         static std::size_t getPrintSize(PrinterInterface& printer, std::variant<Args...> const& object, bool p)
         {
             return std::visit(SizeVisitor{printer, p}, object);
+        }
+};
+
+/* ------------------------------- Traits<std::ranges::range> ------------------------------- */
+/*
+ * Catch-all for any range that does not have a more specific Traits specialization.
+ *
+ * All the specializations above (std::vector, std::map, ...) and every explicit
+ * specialization (ThorsAnvil_MakeTrait, basic types, std::string) are more specialized
+ * than Traits<R>, so partial ordering selects them first; this one only picks up
+ * ranges that would otherwise be TraitType::Invalid (std::span, std::views::*, user
+ * containers with begin()/end(), ...).
+ *
+ * C arrays are included (but not char arrays, see below). De-serializing into a C array
+ * fills it by index and throws if the input has more elements than the array.
+ *
+ * Single pass ranges (std::views::istream etc.) can be printed as JSON/YAML, but not
+ * as BSON: BSON must walk the range twice (once to compute the size, once to print).
+ *      bsonExporter(<single pass range>)                     => compile time error.
+ *      bsonExporter(<object containing a single pass range>) => runtime error (std::runtime_error).
+ *
+ * Excluded:
+ *      String-like types        (anything convertible to std::string_view, includes char[N] literals).
+ *      Self-referential ranges  (std::filesystem::path: its elements are paths => infinite recursion).
+ */
+template<typename R>
+concept SerializableRange =
+        std::ranges::input_range<R>
+    && !std::convertible_to<R const&, std::string_view>
+    && !std::same_as<std::remove_cvref_t<std::ranges::range_value_t<R>>, R>;
+
+template<typename R>
+concept SinglePassRange = std::ranges::input_range<R> && !std::ranges::forward_range<R>;
+
+template<SerializableRange R>
+class RangeMemberExtractor
+{
+    using V = std::remove_cv_t<std::ranges::range_value_t<R>>;
+
+    public:
+        constexpr RangeMemberExtractor() {}
+
+        // The Serializer only hands out "R const&".
+        // Some views (e.g. std::views::filter, std::views::istream) can only be
+        // iterated via a non-const reference. For these we cast away the const.
+        // Note: This means the view object itself must not have been declared const.
+        static decltype(auto) iterable(R const& object)
+        {
+            if constexpr (std::ranges::range<R const>) {
+                return (object);
+            }
+            else {
+                return const_cast<R&>(object);
+            }
+        }
+
+        void operator()(PrinterInterface& printer, R const& object) const
+        {
+            PutValueType<V>     valuePutter(printer);
+            for (auto&& loop: iterable(object))
+            {
+                valuePutter.putValue(loop);
+            }
+        }
+        void operator()(ParserInterface& parser, std::size_t const& index, R& object) const
+        {
+            if constexpr (std::is_array_v<R>) {
+                if (index >= std::extent_v<R>)
+                {
+                    ThorsLogAndThrowError(std::runtime_error,
+                                          "ThorsAnvil::Serialize::RangeMemberExtractor",
+                                          "operator()",
+                                          "Input array has more elements than the C array it is being read into");
+                }
+                GetValueType<V>     valueGetter(parser, object[index]);
+            }
+            else {
+                V                   data{};
+                GetValueType<V>     valueGetter(parser, data);
+
+                if constexpr (requires{object.push_back(std::move(data));}) {
+                    object.push_back(std::move(data));
+                }
+                else if constexpr (requires{object.insert(std::move(data));}) {
+                    object.insert(std::move(data));
+                }
+                else if constexpr (requires{object.insert(std::ranges::end(object), std::move(data));}) {
+                    object.insert(std::ranges::end(object), std::move(data));
+                }
+                else {
+                    static_assert(sizeof(R) == 0, "This range type can be serialized but not de-serialized (it has no push_back() or insert())");
+                }
+            }
+        }
+};
+
+template<SerializableRange R>
+class Traits<R>
+{
+    public:
+        static constexpr TraitType type = TraitType::Array;
+        using MemberExtractor = RangeMemberExtractor<R>;
+        static MemberExtractor const& getMembers()
+        {
+            static constexpr MemberExtractor    memberExtractor;
+            return memberExtractor;
+        }
+        // Only used by printers that need the size up front (BSON).
+        static std::size_t getPrintSize(PrinterInterface& printer, R const& object, bool)
+        {
+            if constexpr (SinglePassRange<R>) {
+                ThorsLogAndThrowError(std::runtime_error,
+                                      "ThorsAnvil::Serialize::Traits<std::ranges::range>",
+                                      "getPrintSize",
+                                      "A single pass range can not be serialized to BSON (the size can not be calculated without consuming the range)");
+            }
+            else {
+                using V = std::remove_cv_t<std::ranges::range_value_t<R>>;
+                auto&&      range  = MemberExtractor::iterable(object);
+                std::size_t result = printer.getSizeArray(static_cast<std::size_t>(std::ranges::distance(range)));
+                printer.pushLevel(false);
+                for (auto&& val: range)
+                {
+                    result += Traits<V>::getPrintSize(printer, val, false);
+                }
+                printer.popLevel();
+                return result;
+            }
         }
 };
 
