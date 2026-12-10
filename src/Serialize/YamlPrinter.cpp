@@ -217,6 +217,26 @@ void YamlPrinter::emit(T const& data)
         "yaml_scalar_event_initialize");
     ++state.back().first;
 }
+template<>
+void YamlPrinter::emit<std::string_view>(std::string_view const& data)
+{
+    checkYamlResultCode(
+        [&](yaml_event_t& event)
+        {
+            return yaml_scalar_event_initialize(
+                        &event,
+                        NULL,
+                        NULL,
+                        reinterpret_cast<yaml_char_t*>(const_cast<char*>(data.data())),
+                        static_cast<int>(data.size()),
+                        1,
+                        0,
+                        YAML_ANY_SCALAR_STYLE);
+        },
+        "emit<std::string_view>",
+        "yaml_scalar_event_initialize");
+    ++state.back().first;
+}
 THORS_SERIALIZER_HEADER_ONLY_INCLUDE
 void YamlPrinter::emitNull()
 {
@@ -237,6 +257,21 @@ void YamlPrinter::emitNull()
         "emit",
         "yaml_scalar_event_initialize");
     ++state.back().first;
+}
+
+THORS_SERIALIZER_HEADER_ONLY_INCLUDE
+void YamlPrinter::addStringBlock(std::string_view const& value)
+{
+    if (!writeGoodState) {
+        throw std::runtime_error("YAML does not support multi block strings");
+    }
+    emit(value);
+    writeGoodState = false;
+}
+THORS_SERIALIZER_HEADER_ONLY_INCLUDE
+void YamlPrinter::addRawValue(std::string_view const& value)
+{
+    emit(value);
 }
 
 THORS_SERIALIZER_HEADER_ONLY_INCLUDE
