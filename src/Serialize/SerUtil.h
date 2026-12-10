@@ -48,6 +48,7 @@
  * Traits<std::array<T,N>>
  * Traits<std::list<T>>
  * Traits<std::vector<T, Allocator>>
+ *      Traits<vector<std::pair<std::string, T>, Allocator>
  * Traits<std::deque<T, Allocator>>
  * Traits<std::pair<A,B>>
  * Traits<std::set<K>>
@@ -427,6 +428,45 @@ class Traits<std::vector<bool, Allocator>>: public ArrayLike<std::vector<bool, A
         static MemberExtractor const& getMembers()
         {
             static constexpr MemberExtractor    memberExtractor;
+            return memberExtractor;
+        }
+};
+
+/*
+ * std::vector<std::pair<std::string,Value>>
+ * Sometimes std::map is not sufficient as we want to keep an ordering (which std::map does not support as it has its own ordering).
+ * Here we will output the vector like an object but in the order we push it into the vector.
+ */
+template<typename Value, typename Allocator>
+class Traits<std::vector<std::pair<std::string, Value>, Allocator>>: public MapLike<std::vector<std::pair<std::string, Value>>, Value>
+{
+    public:
+        static constexpr TraitType type = TraitType::Map;
+
+        class Members
+        {
+            public:
+                constexpr Members(){}
+                void operator()(PrinterInterface& printer, std::vector<std::pair<std::string, Value>> const& object) const
+                {
+                    PutValueType<Value>     valuePutter(printer);
+                    for (auto const& loop: object)
+                    {
+                        printer.addKey(loop.first);
+                        valuePutter.putValue(loop.second);
+                    }
+                }
+                void operator()(ParserInterface& parser, std::string const& key, std::vector<std::pair<std::string, Value>>& object) const
+                {
+                    object.emplace_back(key, Value{});
+                    Value& data = object.back().second;
+                    GetValueType<Value>     valueGetter(parser, data);
+                }
+        };
+
+        static Members const& getMembers()
+        {
+            static constexpr Members    memberExtractor;
             return memberExtractor;
         }
 };

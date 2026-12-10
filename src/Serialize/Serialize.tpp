@@ -166,6 +166,11 @@ struct HeedAllValues<Parents<P...>>
     }
 };
 
+template<typename V>
+struct HeedAllValues<std::vector<std::pair<std::string, V>>>
+{
+    void operator()(KeyStore const& /*members*/) {}
+};
 template<typename K, typename V>
 struct HeedAllValues<std::map<K, V>>
 {
